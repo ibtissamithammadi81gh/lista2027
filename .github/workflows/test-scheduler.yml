@@ -1,18 +1,16 @@
-
 name: TEST Scheduler GitHub
 
 on:
-  workflow_dispatch:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "7,12,17,22,27,32,37,42,47,52,57 * * * *"
+
+  workflow_dispatch:
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - name: Verifica avvio automatico
+      - name: Controllo scheduler
         run: |
-          echo "SCHEDULER FUNZIONANTE"
-          echo "Evento: ${{ github.event_name }}"
-          echo "Data UTC:"
+          echo "SCHEDULER AUTOMATICO FUNZIONANTE"
           date -u
