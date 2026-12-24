@@ -4,7 +4,7 @@ name: Aggiornamento automatico Lista2027
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 */3 * * *"
 
 permissions:
   contents: write
@@ -17,7 +17,7 @@ jobs:
       - name: Scarica repository
         uses: actions/checkout@v4
 
-      - name: Recupera token dei due canali
+      - name: Recupera token Al Aoula e Al Maghribia
         id: tokens
         shell: bash
         run: |
@@ -26,7 +26,6 @@ jobs:
           get_stream() {
             local ID="$1"
             local QUALITY="$2"
-
             local BASE="https://cdn.live.easybroadcast.io/abr_corp/${ID}/playlist_dvr.m3u8"
 
             local ENCODED_URL
@@ -47,11 +46,11 @@ jobs:
             EXPIRES=$(printf '%s' "$RESPONSE" | sed -n 's/.*expires=\([0-9]*\).*/\1/p')
 
             if [ -z "$TOKEN" ] || [ -z "$PATH_TOKEN" ] || [ -z "$EXPIRES" ]; then
-              echo "Errore nel recupero token per $ID"
+              echo "Token non valido per $ID" >&2
               return 1
             fi
 
-            echo "::add-mask::$TOKEN"
+            echo "::add-mask::$TOKEN" >&2
 
             local DECODED_PATH
             DECODED_PATH=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.unquote(sys.argv[1]))' "$PATH_TOKEN")
@@ -63,10 +62,15 @@ jobs:
           ALOULA=$(get_stream "73_aloula_w1dqfwm" "240")
           MAGHRIBIA=$(get_stream "73_almaghribia_83tz85q" "480")
 
-          echo "aloula=$ALOULA" >> "$GITHUB_OUTPUT"
-          echo "maghribia=$MAGHRIBIA" >> "$GITHUB_OUTPUT"
+          echo "::add-mask::$ALOULA"
+          echo "::add-mask::$MAGHRIBIA"
 
-      - name: Aggiorna soltanto Al Aoula e Al Maghribia
+          {
+            echo "aloula=$ALOULA"
+            echo "maghribia=$MAGHRIBIA"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Aggiorna solo i due canali
         env:
           ALOULA: ${{ steps.tokens.outputs.aloula }}
           MAGHRIBIA: ${{ steps.tokens.outputs.maghribia }}
@@ -91,32 +95,30 @@ jobs:
           ]
 
           for tvg_id, name, url in channels:
-              matches = []
-
-              for i, line in enumerate(lines):
-                  if line.startswith("#EXTINF:") and (
-                      tvg_id in line or name.lower() in line.lower()
-                  ):
-                      matches.append(i)
+              matches = [
+                  i for i, line in enumerate(lines)
+                  if line.startswith("#EXTINF:")
+                  and (tvg_id in line or name.lower() in line.lower())
+              ]
 
               if len(matches) != 1:
                   raise SystemExit(
                       f"Errore: trovate {len(matches)} voci per {name}. "
-                      "Playlist non modificata."
+                      "Nessuna playlist salvata."
                   )
 
-              i = matches[0]
+              index = matches[0]
 
-              if i + 1 >= len(lines) or lines[i + 1].startswith("#"):
+              if index + 1 >= len(lines) or lines[index + 1].startswith("#"):
                   raise SystemExit(f"URL mancante per {name}")
 
-              lines[i + 1] = url
+              lines[index + 1] = url
               print(f"Aggiornato: {name}")
 
           file.write_text("\n".join(lines) + "\n", encoding="utf-8")
           PY
 
-      - name: Salva playlist aggiornata
+      - name: Salva playlist
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -126,6 +128,4 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "Aggiorna token Al Aoula e Al Maghribia"
             git push
-          else
-            echo "Nessuna modifica necessaria"
           fi
