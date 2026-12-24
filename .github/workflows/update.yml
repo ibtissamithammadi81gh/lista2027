@@ -7,6 +7,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+
     steps:
       - name: Test autorizzazione SNRT
         run: |
@@ -15,9 +16,23 @@ jobs:
             -H "Referer: https://snrt.player.easybroadcast.io/" \
             "https://token.easybroadcast.io/all?url=https%3A%2F%2Fcdn.live.easybroadcast.io%2Fabr_corp%2F73_aloula_w1dqfwm%2Fplaylist_dvr.m3u8" \
             -o response.txt
-          head -n 1 headers.txt
-          if grep -q '"token"' response.txt; then
-            echo "Token ricevuto"
-          else
-            echo "Token non ricevuto"
-          fi
+
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          data = Path("response.txt").read_text()
+
+          try:
+              obj = json.loads(data)
+              print("Formato:", type(obj).__name__)
+
+              if isinstance(obj, dict):
+                  print("Campi:", list(obj.keys()))
+              else:
+                  print("Risposta JSON valida")
+
+          except Exception:
+              print("Formato non JSON")
+              print("Primi caratteri:", data[:100])
+          PY
