@@ -1,5 +1,5 @@
 
-name: Aggiornamento Al Aoula - Lista2027
+name: Aggiornamento automatico Lista2027
 
 on:
   workflow_dispatch:
@@ -17,86 +17,115 @@ jobs:
       - name: Scarica repository
         uses: actions/checkout@v4
 
-      - name: Recupera nuovo token EasyBroadcast
-        id: token
+      - name: Recupera token dei due canali
+        id: tokens
         shell: bash
         run: |
           set -euo pipefail
 
-          BASE="https://cdn.live.easybroadcast.io/abr_corp/73_aloula_w1dqfwm/playlist_dvr.m3u8"
+          get_stream() {
+            local ID="$1"
+            local QUALITY="$2"
 
-          ENCODED_URL=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$BASE")
+            local BASE="https://cdn.live.easybroadcast.io/abr_corp/${ID}/playlist_dvr.m3u8"
 
-          RESPONSE=$(curl -fsS \
-            -H "Origin: https://snrt.player.easybroadcast.io" \
-            -H "Referer: https://snrt.player.easybroadcast.io/" \
-            "https://token.easybroadcast.io/all?url=$ENCODED_URL")
+            local ENCODED_URL
+            ENCODED_URL=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$BASE")
 
-          TOKEN=$(printf '%s' "$RESPONSE" | sed -n 's/.*token=\([^&]*\).*/\1/p')
-          PATH_TOKEN=$(printf '%s' "$RESPONSE" | sed -n 's/.*token_path=\([^&]*\).*/\1/p')
-          EXPIRES=$(printf '%s' "$RESPONSE" | sed -n 's/.*expires=\([0-9]*\).*/\1/p')
+            local RESPONSE
+            RESPONSE=$(curl -fsS \
+              -H "Origin: https://snrt.player.easybroadcast.io" \
+              -H "Referer: https://snrt.player.easybroadcast.io/" \
+              "https://token.easybroadcast.io/all?url=$ENCODED_URL")
 
-          if [ -z "$TOKEN" ] || [ -z "$PATH_TOKEN" ] || [ -z "$EXPIRES" ]; then
-            echo "Token non valido"
-            exit 1
-          fi
+            local TOKEN
+            local PATH_TOKEN
+            local EXPIRES
 
-          echo "::add-mask::$TOKEN"
+            TOKEN=$(printf '%s' "$RESPONSE" | sed -n 's/.*token=\([^&]*\).*/\1/p')
+            PATH_TOKEN=$(printf '%s' "$RESPONSE" | sed -n 's/.*token_path=\([^&]*\).*/\1/p')
+            EXPIRES=$(printf '%s' "$RESPONSE" | sed -n 's/.*expires=\([0-9]*\).*/\1/p')
 
-          STREAM="https://cdn.live.easybroadcast.io/abr_corp/73_aloula_w1dqfwm/corp/73_aloula_w1dqfwm_240p/chunks_dvr.m3u8?token=${TOKEN}&expires=${EXPIRES}&token_path=${PATH_TOKEN}"
+            if [ -z "$TOKEN" ] || [ -z "$PATH_TOKEN" ] || [ -z "$EXPIRES" ]; then
+              echo "Errore nel recupero token per $ID"
+              return 1
+            fi
 
-          echo "stream=$STREAM" >> "$GITHUB_OUTPUT"
+            echo "::add-mask::$TOKEN"
 
-      - name: Aggiorna solo Al Aoula
+            local DECODED_PATH
+            DECODED_PATH=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.unquote(sys.argv[1]))' "$PATH_TOKEN")
+
+            printf 'https://cdn.live.easybroadcast.io%s/corp/%s_%sp/chunks_dvr.m3u8?token=%s&expires=%s&token_path=%s' \
+              "$DECODED_PATH" "$ID" "$QUALITY" "$TOKEN" "$EXPIRES" "$PATH_TOKEN"
+          }
+
+          ALOULA=$(get_stream "73_aloula_w1dqfwm" "240")
+          MAGHRIBIA=$(get_stream "73_almaghribia_83tz85q" "480")
+
+          echo "aloula=$ALOULA" >> "$GITHUB_OUTPUT"
+          echo "maghribia=$MAGHRIBIA" >> "$GITHUB_OUTPUT"
+
+      - name: Aggiorna soltanto Al Aoula e Al Maghribia
         env:
-          STREAM: ${{ steps.token.outputs.stream }}
+          ALOULA: ${{ steps.tokens.outputs.aloula }}
+          MAGHRIBIA: ${{ steps.tokens.outputs.maghribia }}
         shell: bash
         run: |
           set -euo pipefail
-
-          FILE="Lista2027.m3u"
-
-          if [ ! -f "$FILE" ]; then
-            echo "Lista2027.m3u non trovato"
-            exit 1
-          fi
 
           python3 - <<'PY'
           import os
           from pathlib import Path
 
           file = Path("Lista2027.m3u")
+
+          if not file.exists():
+              raise SystemExit("Lista2027.m3u non trovato")
+
           lines = file.read_text(encoding="utf-8").splitlines()
-          stream = os.environ["STREAM"]
 
-          found = False
+          channels = [
+              ('tvg-id="AlAoula.ma"', "Al Aoula", os.environ["ALOULA"]),
+              ('tvg-id="AlMaghribia.ma"', "Al Maghribia", os.environ["MAGHRIBIA"])
+          ]
 
-          for i, line in enumerate(lines):
-              if line.startswith("#EXTINF:") and (
-                  'tvg-id="AlAoula.ma"' in line
-                  or "Al Aoula" in line
-              ):
-                  if i + 1 >= len(lines):
-                      raise SystemExit("URL Al Aoula mancante")
+          for tvg_id, name, url in channels:
+              matches = []
 
-                  lines[i + 1] = stream
-                  found = True
-                  break
+              for i, line in enumerate(lines):
+                  if line.startswith("#EXTINF:") and (
+                      tvg_id in line or name.lower() in line.lower()
+                  ):
+                      matches.append(i)
 
-          if not found:
-              raise SystemExit("Canale Al Aoula non trovato")
+              if len(matches) != 1:
+                  raise SystemExit(
+                      f"Errore: trovate {len(matches)} voci per {name}. "
+                      "Playlist non modificata."
+                  )
+
+              i = matches[0]
+
+              if i + 1 >= len(lines) or lines[i + 1].startswith("#"):
+                  raise SystemExit(f"URL mancante per {name}")
+
+              lines[i + 1] = url
+              print(f"Aggiornato: {name}")
 
           file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-          print("Aggiornato solo Al Aoula")
           PY
 
-      - name: Salva modifiche
+      - name: Salva playlist aggiornata
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add Lista2027.m3u
 
           if ! git diff --cached --quiet; then
-            git commit -m "Aggiorna solo Al Aoula"
+            git commit -m "Aggiorna token Al Aoula e Al Maghribia"
             git push
+          else
+            echo "Nessuna modifica necessaria"
           fi
