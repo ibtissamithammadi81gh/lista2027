@@ -2,9 +2,9 @@
 #EXTINF:-1 tvg-id="2M.ma@SD" tvg-logo="https://i.imgur.com/PJYTfHi.png" group-title="General",2M (1080p)
 https://d2qh3gh0k5vp3v.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-n6pess5lwbghr/2M_ES.m3u8
 #EXTINF:-1 tvg-id="AlAoula.ma" tvg-name="Al Aoula" group-title="Morocco",Al Aoula
-https://cdn.live.easybroadcast.io/abr_corp/73_aloula_w1dqfwm/corp/73_aloula_w1dqfwm_480p/chunks_dvr.m3u8?token=1-WMjYcNAcBzgN8TvMthX4oO2l5hfOTqCSmwD4BorV4&expires=1798152049&token_path=%2Fabr_corp%2F73_aloula_w1dqfwm
+https://cdn.live.easybroadcast.io/abr_corp/73_aloula_w1dqfwm/corp/73_aloula_w1dqfwm_480p/chunks_dvr.m3u8?token=bfQJuKzBW8E5D9zxSqt_fkn96WAJ7BDKUNx5OvUyGNc&expires=1798152347&token_path=%2Fabr_corp%2F73_aloula_w1dqfwm
 #EXTINF:-1 tvg-id="AlMaghribia.ma" tvg-name="Al Maghribia" group-title="Morocco",Al Maghribia
-https://cdn.live.easybroadcast.io/abr_corp/73_almaghribia_83tz85q/corp/73_almaghribia_83tz85q_480p/chunks_dvr.m3u8?token=j_spVSxj3SRoErVaR8ZyINndSHZiJdYBEzfkasz-Sec&expires=1798152049&token_path=%2Fabr_corp%2F73_almaghribia_83tz85q
+https://cdn.live.easybroadcast.io/abr_corp/73_almaghribia_83tz85q/corp/73_almaghribia_83tz85q_480p/chunks_dvr.m3u8?token=yImzrIhmf5ryyeueyxJt2uYbTbNmiKpELBW74qmCRNw&expires=1798152347&token_path=%2Fabr_corp%2F73_almaghribia_83tz85q
 #EXTINF:-1 tvg-id="ABNsat.iq@SD" tvg-logo="https://i.imgur.com/WhPlJzh.jpeg" group-title="Religious",ABNsat (720p)
 https://mediaserver.abnvideos.com/streams/abnsat.m3u8
 #EXTINF:-1 tvg-id="AfghanistanInternational.uk@SD" tvg-logo="https://i.imgur.com/r8MmFRX.png" group-title="News",Afghanistan International (720p)
