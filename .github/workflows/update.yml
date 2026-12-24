@@ -23,12 +23,14 @@ jobs:
         run: |
           set -euo pipefail
 
-          URL="https://cdn.live.easybroadcast.io/abr_corp/73_aloula_w1dqfwm/playlist_dvr.m3u8"
+          BASE="https://cdn.live.easybroadcast.io/abr_corp/73_aloula_w1dqfwm/playlist_dvr.m3u8"
+
+          ENCODED_URL=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$BASE")
 
           RESPONSE=$(curl -fsS \
             -H "Origin: https://snrt.player.easybroadcast.io" \
             -H "Referer: https://snrt.player.easybroadcast.io/" \
-            "https://token.easybroadcast.io/all?url=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$URL")")
+            "https://token.easybroadcast.io/all?url=$ENCODED_URL")
 
           TOKEN=$(printf '%s' "$RESPONSE" | sed -n 's/.*token=\([^&]*\).*/\1/p')
           PATH_TOKEN=$(printf '%s' "$RESPONSE" | sed -n 's/.*token_path=\([^&]*\).*/\1/p')
@@ -41,7 +43,9 @@ jobs:
 
           echo "::add-mask::$TOKEN"
 
-          STREAM="https://cdn.live.easybroadcast.io${PATH_TOKEN}/chunks_dvr.m3u8?token=${TOKEN}&expires=${EXPIRES}&token_path=${PATH_TOKEN}"
+          DECODED_PATH=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.unquote(sys.argv[1]))' "$PATH_TOKEN")
+
+          STREAM="https://cdn.live.easybroadcast.io${DECODED_PATH}/corp/73_aloula_w1dqfwm_240p/chunks_dvr.m3u8?token=${TOKEN}&expires=${EXPIRES}&token_path=${PATH_TOKEN}"
 
           echo "stream=$STREAM" >> "$GITHUB_OUTPUT"
 
@@ -49,18 +53,19 @@ jobs:
         env:
           STREAM: ${{ steps.token.outputs.stream }}
         run: |
-          cat > playlist.m3u <<EOF
-          #EXTM3U
-          #EXTINF:-1 tvg-id="AlAoula.ma" tvg-name="Al Aoula" group-title="Morocco",Al Aoula
-          $STREAM
-          EOF
+          {
+            echo "#EXTM3U"
+            echo '#EXTINF:-1 tvg-id="AlAoula.ma" tvg-name="Al Aoula" group-title="Morocco",Al Aoula'
+            echo "$STREAM"
+          } > playlist.m3u
 
       - name: Salva playlist aggiornata
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add playlist.m3u
+
           if ! git diff --cached --quiet; then
-            git commit -m "Aggiorna token Al Aoula"
+            git commit -m "Aggiorna playlist Al Aoula"
             git push
           fi
