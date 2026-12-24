@@ -59,7 +59,7 @@ jobs:
               "$DECODED_PATH" "$ID" "$QUALITY" "$TOKEN" "$EXPIRES" "$PATH_TOKEN"
           }
 
-          ALOULA=$(get_stream "73_aloula_w1dqfwm" "240")
+          ALOULA=$(get_stream "73_aloula_w1dqfwm" "480")
           MAGHRIBIA=$(get_stream "73_almaghribia_83tz85q" "480")
 
           echo "::add-mask::$ALOULA"
