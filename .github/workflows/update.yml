@@ -4,7 +4,7 @@ name: Aggiornamento automatico Lista2027
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "20 */1 * * *"
 
 permissions:
   contents: write
