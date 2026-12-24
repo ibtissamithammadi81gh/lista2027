@@ -1,38 +1,66 @@
 
-name: Test EasyBroadcast
+name: Aggiornamento automatico Al Aoula
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: write
 
 jobs:
-  test:
+  update-playlist:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Test autorizzazione SNRT
+      - name: Scarica repository
+        uses: actions/checkout@v4
+
+      - name: Recupera nuovo token
+        id: token
+        shell: bash
         run: |
-          curl -sS -D headers.txt \
+          set -euo pipefail
+
+          URL="https://cdn.live.easybroadcast.io/abr_corp/73_aloula_w1dqfwm/playlist_dvr.m3u8"
+
+          RESPONSE=$(curl -fsS \
             -H "Origin: https://snrt.player.easybroadcast.io" \
             -H "Referer: https://snrt.player.easybroadcast.io/" \
-            "https://token.easybroadcast.io/all?url=https%3A%2F%2Fcdn.live.easybroadcast.io%2Fabr_corp%2F73_aloula_w1dqfwm%2Fplaylist_dvr.m3u8" \
-            -o response.txt
+            "https://token.easybroadcast.io/all?url=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1], safe=""))' "$URL")")
 
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
+          TOKEN=$(printf '%s' "$RESPONSE" | sed -n 's/.*token=\([^&]*\).*/\1/p')
+          PATH_TOKEN=$(printf '%s' "$RESPONSE" | sed -n 's/.*token_path=\([^&]*\).*/\1/p')
+          EXPIRES=$(printf '%s' "$RESPONSE" | sed -n 's/.*expires=\([0-9]*\).*/\1/p')
 
-          data = Path("response.txt").read_text()
+          if [ -z "$TOKEN" ] || [ -z "$PATH_TOKEN" ] || [ -z "$EXPIRES" ]; then
+            echo "Risposta token non valida"
+            exit 1
+          fi
 
-          try:
-              obj = json.loads(data)
-              print("Formato:", type(obj).__name__)
+          echo "::add-mask::$TOKEN"
 
-              if isinstance(obj, dict):
-                  print("Campi:", list(obj.keys()))
-              else:
-                  print("Risposta JSON valida")
+          STREAM="https://cdn.live.easybroadcast.io${PATH_TOKEN}/chunks_dvr.m3u8?token=${TOKEN}&expires=${EXPIRES}&token_path=${PATH_TOKEN}"
 
-          except Exception:
-              print("Formato non JSON")
-              print("Primi caratteri:", data[:100])
-          PY
+          echo "stream=$STREAM" >> "$GITHUB_OUTPUT"
+
+      - name: Aggiorna playlist M3U
+        env:
+          STREAM: ${{ steps.token.outputs.stream }}
+        run: |
+          cat > playlist.m3u <<EOF
+          #EXTM3U
+          #EXTINF:-1 tvg-id="AlAoula.ma" tvg-name="Al Aoula" group-title="Morocco",Al Aoula
+          $STREAM
+          EOF
+
+      - name: Salva playlist aggiornata
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add playlist.m3u
+          if ! git diff --cached --quiet; then
+            git commit -m "Aggiorna token Al Aoula"
+            git push
+          fi
