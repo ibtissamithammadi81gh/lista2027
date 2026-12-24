@@ -1,5 +1,5 @@
 
-name: Aggiornamento automatico Al Aoula
+name: Aggiornamento Al Aoula - Lista2027
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ jobs:
       - name: Scarica repository
         uses: actions/checkout@v4
 
-      - name: Recupera nuovo token
+      - name: Recupera nuovo token EasyBroadcast
         id: token
         shell: bash
         run: |
@@ -37,35 +37,66 @@ jobs:
           EXPIRES=$(printf '%s' "$RESPONSE" | sed -n 's/.*expires=\([0-9]*\).*/\1/p')
 
           if [ -z "$TOKEN" ] || [ -z "$PATH_TOKEN" ] || [ -z "$EXPIRES" ]; then
-            echo "Risposta token non valida"
+            echo "Token non valido"
             exit 1
           fi
 
           echo "::add-mask::$TOKEN"
 
-          DECODED_PATH=$(python3 -c 'import urllib.parse,sys; print(urllib.parse.unquote(sys.argv[1]))' "$PATH_TOKEN")
-
-          STREAM="https://cdn.live.easybroadcast.io${DECODED_PATH}/corp/73_aloula_w1dqfwm_240p/chunks_dvr.m3u8?token=${TOKEN}&expires=${EXPIRES}&token_path=${PATH_TOKEN}"
+          STREAM="https://cdn.live.easybroadcast.io/abr_corp/73_aloula_w1dqfwm/corp/73_aloula_w1dqfwm_240p/chunks_dvr.m3u8?token=${TOKEN}&expires=${EXPIRES}&token_path=${PATH_TOKEN}"
 
           echo "stream=$STREAM" >> "$GITHUB_OUTPUT"
 
-      - name: Aggiorna playlist M3U
+      - name: Aggiorna solo Al Aoula
         env:
           STREAM: ${{ steps.token.outputs.stream }}
+        shell: bash
         run: |
-          {
-            echo "#EXTM3U"
-            echo '#EXTINF:-1 tvg-id="AlAoula.ma" tvg-name="Al Aoula" group-title="Morocco",Al Aoula'
-            echo "$STREAM"
-          } > playlist.m3u
+          set -euo pipefail
 
-      - name: Salva playlist aggiornata
+          FILE="Lista2027.m3u"
+
+          if [ ! -f "$FILE" ]; then
+            echo "Lista2027.m3u non trovato"
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          file = Path("Lista2027.m3u")
+          lines = file.read_text(encoding="utf-8").splitlines()
+          stream = os.environ["STREAM"]
+
+          found = False
+
+          for i, line in enumerate(lines):
+              if line.startswith("#EXTINF:") and (
+                  'tvg-id="AlAoula.ma"' in line
+                  or "Al Aoula" in line
+              ):
+                  if i + 1 >= len(lines):
+                      raise SystemExit("URL Al Aoula mancante")
+
+                  lines[i + 1] = stream
+                  found = True
+                  break
+
+          if not found:
+              raise SystemExit("Canale Al Aoula non trovato")
+
+          file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("Aggiornato solo Al Aoula")
+          PY
+
+      - name: Salva modifiche
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add playlist.m3u
+          git add Lista2027.m3u
 
           if ! git diff --cached --quiet; then
-            git commit -m "Aggiorna playlist Al Aoula"
+            git commit -m "Aggiorna solo Al Aoula"
             git push
           fi
