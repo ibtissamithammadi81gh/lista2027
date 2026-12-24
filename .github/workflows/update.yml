@@ -1,0 +1,23 @@
+
+name: Test EasyBroadcast
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test autorizzazione SNRT
+        run: |
+          curl -sS -D headers.txt \
+            -H "Origin: https://snrt.player.easybroadcast.io" \
+            -H "Referer: https://snrt.player.easybroadcast.io/" \
+            "https://token.easybroadcast.io/all?url=https%3A%2F%2Fcdn.live.easybroadcast.io%2Fabr_corp%2F73_aloula_w1dqfwm%2Fplaylist_dvr.m3u8" \
+            -o response.txt
+          head -n 1 headers.txt
+          if grep -q '"token"' response.txt; then
+            echo "Token ricevuto"
+          else
+            echo "Token non ricevuto"
+          fi
